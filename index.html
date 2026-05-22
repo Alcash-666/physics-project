@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Векторные модели и задачи</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #0f172a; 
+            color: #f8fafc; 
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; margin: 0; 
+        }
+        input[type=number], select { -moz-appearance: textfield; }
+
+        /* Выделение карточки */
+        .body-card-selected {
+            border-color: #3b82f6 !important;
+            background-color: #1e293b !important;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Простой чистый стиль для панели анализа (белый лист) */
+        .analysis-paper {
+            background-color: #ffffff;
+            color: #1e293b;
+            padding: 1.5rem;
+        }
+
+        /* Стили для вкладок задач */
+        .subtab-btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.375rem;
+            font-weight: 600;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .subtab-active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .subtab-inactive {
+            background-color: #1e293b;
+            color: #94a3b8;
+        }
+        .subtab-inactive:hover {
+            background-color: #334155;
+            color: white;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-slate-800 border-b border-slate-700 p-4 shadow-md z-10 flex flex-col sm:flex-row justify-between items-center gap-4">
+        <h1 class="text-2xl font-bold text-blue-400 flex items-center gap-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            Учебный разбор: Статика и Динамика
+        </h1>
+        <div class="flex gap-2 bg-slate-900 p-1 rounded-lg">
+            <button id="tab-sandbox" onclick="switchTab('sandbox')" class="px-6 py-2 rounded-md bg-blue-600 text-white font-medium transition-colors">Песочница</button>
+            <button id="tab-tasks" onclick="switchTab('tasks')" class="px-6 py-2 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 font-medium transition-colors">Задачи</button>
+        </div>
+    </header>
+
+    <main class="flex-1 overflow-hidden relative">
+        <!-- ================= ВКЛАДКА 1: ПЕСОЧНИЦА ================= -->
+        <div id="view-sandbox" class="absolute inset-0 flex flex-col lg:flex-row w-full h-full">
+            
+            <!-- Левая панель: Управление -->
+            <div id="left-panel" class="w-full lg:w-1/4 bg-slate-800 border-r border-slate-700 flex flex-col h-[40vh] lg:h-full overflow-hidden shadow-lg z-10 shrink-0 transition-all duration-300">
+                
+                <div class="flex-1 overflow-y-auto p-5 relative">
+                    <h2 class="text-lg font-semibold mb-3 text-slate-200">Тела на холсте</h2>
+                    <p class="text-xs text-slate-400 mb-4 bg-slate-900 p-2 rounded">
+                        Кликните по узлу сетки, чтобы создать тело. Выделенное тело можно двигать <b>стрелками на клавиатуре</b>.
+                    </p>
+
+                    <!-- Управление поверхностью -->
+                    <div class="mb-4">
+                        <button id="btn-add-surface" onclick="addSurface()" class="w-full bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium py-2 rounded-md transition-colors border border-slate-600 flex justify-center items-center gap-2">
+                            <svg class="w-4 h-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h16"></path></svg>
+                            Добавить поверхность
+                        </button>
+                        
+                        <div id="surface-stats" class="hidden mt-2 bg-slate-900 border border-slate-700 p-3 rounded-md">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-semibold text-slate-300">Поверхность</span>
+                                <button onclick="removeSurface()" class="text-slate-500 hover:text-red-400" title="Удалить поверхность">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                                </button>
+                            </div>
+                            <div class="text-xs text-slate-400 flex flex-col gap-2 mt-1">
+                                <div>Длина: <b id="surf-length" class="text-white">0</b> у.е.</div>
+                                <div class="flex items-center gap-2">
+                                    <label for="input-surf-angle">Угол наклона:</label>
+                                    <div class="flex items-center">
+                                        <input type="number" id="input-surf-angle" step="1" onchange="setSurfaceAngle(this.value)" class="w-16 bg-slate-800 border border-slate-600 rounded px-1 py-0.5 text-white text-center font-mono focus:outline-none focus:border-blue-500">
+                                        <span class="ml-1 text-white">&deg;</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="bodies-list" class="space-y-3 mb-6">
+                        <!-- Карточки тел -->
+                    </div>
+
+                    <div id="vector-form-section" class="hidden bg-slate-900 border border-blue-900 p-4 rounded-md mt-4">
+                        <h3 class="text-md font-semibold text-blue-300 mb-3 flex items-center gap-2">
+                            <span id="selected-body-name">Выбрано тело</span>
+                        </h3>
+
+                        <div class="mb-3">
+                            <button onclick="addGravityToSelected()" class="w-full bg-slate-700 hover:bg-slate-600 text-white text-sm font-medium py-2 rounded-md transition-colors border border-slate-600 flex justify-center items-center gap-2">
+                                <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+                                Добавить силу тяжести (mg)
+                            </button>
+                        </div>
+                        
+                        <div class="mb-3 pt-3 border-t border-slate-700">
+                            <label class="block text-xs text-slate-400 mb-1">Свой вектор (Тип)</label>
+                            <select id="input-vector-type" onchange="onVectorTypeChange(this.value)" class="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                                <optgroup label="Силы">
+                                    <option value="force">Сила (F)</option>
+                                    <option value="gravity">Сила тяжести (Fт)</option>
+                                    <option value="weight">Вес (P)</option>
+                                    <option value="friction">Сила трения (Fтр)</option>
+                                    <option value="normal">Сила реакции опоры (N)</option>
+                                </optgroup>
+                                <optgroup label="Динамика и Кинематика">
+                                    <option value="momentum">Импульс (p)</option>
+                                    <option value="velocity">Скорость (v)</option>
+                                    <option value="acceleration">Ускорение (a)</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4 mb-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Модуль</label>
+                                <input type="number" id="input-vector-mag" step="0.1" placeholder="Напр: 10" class="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:outline-none focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Угол (0=вправо)</label>
+                                <input type="number" id="input-vector-angle" step="1" placeholder="Градусы" class="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white focus:outline-none focus:border-blue-500 transition-all">
+                            </div>
+                        </div>
+                        <button onclick="addVectorToSelected()" class="w-full bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium py-2 rounded-md transition-colors">
+                            Добавить вектор
+                        </button>
+                        
+                        <div id="vectors-list" class="mt-4 space-y-2">
+                            <!-- Векторы -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кнопка Анализа внизу панели управления -->
+                <div class="p-4 border-t border-slate-700 bg-slate-800/80 backdrop-blur space-y-3">
+                    <button onclick="analyzeSelectedBody()" id="btn-analyze" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-md transition-colors shadow-lg shadow-emerald-900/50 flex justify-center items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                        Анализ сил / импульсов
+                    </button>
+
+                    <!-- БЛОК КИНЕМАТИКИ -->
+                    <div class="pt-3 border-t border-slate-700 flex flex-col gap-2">
+                        <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Кинематика</h3>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-300">Время t (с):</span>
+                            <input type="number" id="input-time-t" step="0.1" value="2" class="w-20 bg-slate-900 border border-slate-600 rounded px-2 py-1 text-white text-center focus:outline-none focus:border-blue-500">
+                        </div>
+                        <button onclick="analyzeKinematics()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-md transition-colors shadow-lg shadow-indigo-900/50 flex justify-center items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            Рассчитать движение
+                        </button>
+                    </div>
+
+                    <button onclick="resetAll()" class="w-full text-slate-400 hover:text-red-400 text-sm py-1 transition-colors mt-2">
+                        Очистить всё
+                    </button>
+                </div>
+            </div>
+
+            <!-- Центральная панель: Canvas -->
+            <div class="w-full lg:flex-1 h-[40vh] lg:h-full relative bg-slate-900 overflow-hidden" id="canvas-container">
+                <canvas id="physicsCanvas" class="absolute inset-0 w-full h-full cursor-crosshair"></canvas>
+                
+                <button onclick="toggleGrid()" class="absolute top-4 left-4 bg-slate-800/80 backdrop-blur px-3 py-2 rounded text-xs text-slate-300 border border-slate-700 hover:bg-slate-700 transition-colors z-10 flex items-center gap-2 shadow-sm cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                    <span id="grid-toggle-text">Сетка: Вкл</span>
+                </button>
+
+                <div class="absolute top-4 right-4 bg-slate-800/80 backdrop-blur px-3 py-2 rounded text-xs text-slate-300 border border-slate-700 pointer-events-none space-y-1 z-10">
+                    <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-red-500 inline-block"></span> Силы (красный - равнодействующая)</div>
+                    <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-green-800 inline-block"></span> Импульсы</div>
+                    <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-blue-400 inline-block"></span> Скорости</div>
+                    <div class="flex items-center gap-2"><span class="w-3 h-0.5 bg-green-400 inline-block"></span> Ускорения</div>
+                    <div id="legend-projections" class="hidden items-center gap-2"><span class="w-3 h-0.5 border-t border-dashed border-slate-400 inline-block"></span> Проекции (Чертёж)</div>
+                    <div id="legend-kinematics" class="hidden items-center gap-2"><span class="w-3 h-0.5 bg-yellow-400 inline-block"></span> Перемещение (s)</div>
+                </div>
+            </div>
+
+            <!-- Правая панель: Разбор задачи (Режим Чертёж) -->
+            <div id="analysis-panel" class="w-full lg:w-1/3 h-[50vh] lg:h-full overflow-y-auto bg-slate-100 border-l border-slate-300 hidden flex-col shrink-0">
+                <div class="bg-white p-3 text-slate-800 font-semibold border-b border-slate-200 shadow-sm z-10 flex flex-col gap-2 sticky top-0">
+                    <div class="flex justify-between items-center w-full">
+                        <span class="text-lg">Разбор задачи</span>
+                        <button onclick="returnToEdit()" class="text-blue-600 hover:text-blue-800 text-sm font-bold flex items-center gap-1 px-3 py-1 bg-blue-50 rounded-md border border-blue-200">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                            К редактированию
+                        </button>
+                    </div>
+                </div>
+                <div class="flex-1 analysis-paper">
+                    <div id="analysis-content" class="text-sm sm:text-base">
+                        <!-- Сюда вставляется сгенерированный текст -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ================= ВКЛАДКА 2: ЗАДАЧИ ================= -->
+        <div id="view-tasks" class="absolute inset-0 hidden flex-col lg:flex-row w-full h-full">
+            
+            <!-- Левая панель: Выбор задачи и ввод -->
+            <div class="w-full lg:w-1/3 xl:w-1/4 bg-slate-800 border-r border-slate-700 flex flex-col h-[40vh] lg:h-full overflow-y-auto shadow-lg z-10 shrink-0">
+                <div class="p-5 flex-1">
+                    <h2 class="text-lg font-semibold mb-4 text-blue-400 border-b border-slate-700 pb-2">Учебные задачи</h2>
+                    
+                    <select id="main-task-selector" onchange="switchMainTask(this.value)" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white focus:outline-none focus:border-blue-500 mb-6 text-sm">
+                        <option value="kinematics">1. Равноускоренное движение (§4)</option>
+                        <option value="forces">2. Тело на горизонтали (Силы)</option>
+                        <option value="collision">3. Упругое столкновение (Импульс)</option>
+                    </select>
+
+                    <!-- ===== ЗАДАЧА 1: КИНЕМАТИКА ===== -->
+                    <div id="task-group-kinematics">
+                        <p class="text-sm text-slate-300 mb-4 font-serif italic">
+                            "Из состояния покоя тело начало двигаться равноускоренно. Ответьте на следующие вопросы."
+                        </p>
+
+                        <!-- Глобальный параметр -->
+                        <div id="task-global-a-container" class="mb-5 bg-slate-900 p-3 rounded-md border border-slate-700">
+                            <label class="block text-xs font-semibold text-slate-400 mb-1 uppercase tracking-wider">Общее ускорение a (м/с&sup2;)</label>
+                            <input type="number" id="task-global-a" step="0.1" value="2" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-800 border border-slate-600 rounded-md px-3 py-2 text-white font-mono focus:outline-none focus:border-blue-500">
+                            <div class="text-[10px] text-slate-500 mt-1">Используется в пунктах а, б, в, г.</div>
+                        </div>
+
+                        <!-- Табы подпунктов -->
+                        <div class="flex flex-wrap gap-2 mb-5">
+                            <button id="subtab-a" onclick="switchSubtask('a')" class="subtab-btn subtab-active">а</button>
+                            <button id="subtab-b" onclick="switchSubtask('b')" class="subtab-btn subtab-inactive">б</button>
+                            <button id="subtab-c" onclick="switchSubtask('c')" class="subtab-btn subtab-inactive">в</button>
+                            <button id="subtab-d" onclick="switchSubtask('d')" class="subtab-btn subtab-inactive">г</button>
+                            <button id="subtab-e" onclick="switchSubtask('e')" class="subtab-btn subtab-inactive">д</button>
+                            <button id="subtab-f" onclick="switchSubtask('f')" class="subtab-btn subtab-inactive">е</button>
+                        </div>
+
+                        <div id="task-panel-a" class="task-panel">
+                            <p class="text-sm text-slate-200 mb-4 font-semibold">а) Вывод формулы пути.</p>
+                            <div class="mb-4">
+                                <label class="block text-xs text-slate-400 mb-1">Время t (с)</label>
+                                <input type="number" id="task-a-t" step="0.1" value="3" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white">
+                            </div>
+                        </div>
+                        <div id="task-panel-b" class="task-panel hidden">
+                            <p class="text-sm text-slate-200 mb-4 font-semibold">б) Во сколько раз путь за две секунды больше пути за одну секунду?</p>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Время t₁ (с)</label><input type="number" value="1" disabled class="w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-slate-500 cursor-not-allowed"></div>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Время t₂ (с)</label><input type="number" value="2" disabled class="w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-slate-500 cursor-not-allowed"></div>
+                        </div>
+                        <div id="task-panel-c" class="task-panel hidden">
+                            <p class="text-sm text-slate-200 mb-4 font-semibold">в) Во сколько раз путь за вторую секунду больше пути за первую секунду?</p>
+                            <p class="text-xs text-slate-400 mb-4">Сравниваем пути, пройденные телом <b class="text-slate-300">в течение</b> конкретных секунд.</p>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Интервал 1</label><input type="text" value="от 0 до 1 с" disabled class="w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-slate-500 cursor-not-allowed"></div>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Интервал 2</label><input type="text" value="от 1 до 2 с" disabled class="w-full bg-slate-800 border border-slate-700 rounded-md px-3 py-2 text-slate-500 cursor-not-allowed"></div>
+                        </div>
+                        <div id="task-panel-d" class="task-panel hidden">
+                            <p class="text-sm text-slate-200 mb-4 font-semibold">г) Во сколько раз путь за n секунд больше пути за первую секунду?</p>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Время n (с)</label><input type="number" id="task-d-n" step="1" value="5" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white"></div>
+                        </div>
+                        <div id="task-panel-e" class="task-panel hidden">
+                            <p class="text-sm text-slate-200 mb-4 font-semibold">д) С каким ускорением движется тело, если за заданное время оно прошло заданный путь?</p>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Время t (с)</label><input type="number" id="task-e-t" step="0.1" value="3" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white"></div>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Пройденный путь s (м)</label><input type="number" id="task-e-s" step="0.1" value="18" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white"></div>
+                        </div>
+                        <div id="task-panel-f" class="task-panel hidden">
+                            <p class="text-sm text-slate-200 mb-4 font-semibold">е) Сколько времени двигалось тело, если известно ускорение и путь?</p>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Ускорение a (м/с&sup2;)</label><input type="number" id="task-f-a" step="0.1" value="1" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white"></div>
+                            <div class="mb-4"><label class="block text-xs text-slate-400 mb-1">Пройденный путь s (м)</label><input type="number" id="task-f-s" step="0.1" value="8" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white"></div>
+                        </div>
+
+                        <div class="flex gap-2 mt-6">
+                            <button onclick="solveKinematicsTask()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-md transition-colors shadow-md">Ответ</button>
+                            <button onclick="showHint()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-blue-300 font-bold py-2.5 rounded-md transition-colors shadow-md border border-slate-600">Подсказка</button>
+                        </div>
+                        <div id="task-hint-box" class="hidden mt-4 p-3 bg-blue-900/30 text-blue-200 border border-blue-800 rounded-md text-sm font-mono leading-relaxed shadow-inner"></div>
+                    </div>
+
+                    <!-- ===== ЗАДАЧА 2: ТЕЛО НА ГОРИЗОНТАЛИ ===== -->
+                    <div id="task-group-forces" class="hidden">
+                        <p class="text-sm text-slate-300 mb-4 font-serif italic">
+                            "Тело тянут по горизонтальной поверхности силой F под углом &alpha;. Найти ускорение и силу трения."
+                        </p>
+                        <div class="mb-4">
+                            <label class="block text-xs text-slate-400 mb-1">Масса m (кг)</label>
+                            <input type="number" id="task2-m" step="0.1" value="2" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-xs text-slate-400 mb-1">Сила F (Н)</label>
+                            <input type="number" id="task2-f" step="0.1" value="10" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-xs text-slate-400 mb-1">Угол силы &alpha; (&deg;)</label>
+                            <input type="number" id="task2-angle" step="1" value="30" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-xs text-slate-400 mb-1">Коэф. трения &mu;</label>
+                            <input type="number" id="task2-mu" step="0.01" value="0.2" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-3 py-2 text-white">
+                        </div>
+                        <button onclick="solveForcesTask()" class="w-full mt-6 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-md transition-colors shadow-md">
+                            Решить
+                        </button>
+                    </div>
+
+                    <!-- ===== ЗАДАЧА 3: УПРУГОЕ СТОЛКНОВЕНИЕ ===== -->
+                    <div id="task-group-collision" class="hidden">
+                        <p class="text-sm text-slate-300 mb-4 font-serif italic">
+                            "Два тела движутся навстречу друг другу и упруго сталкиваются. Найти их скорости после удара."
+                        </p>
+                        <div class="grid grid-cols-2 gap-2 mb-4">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">m₁ (кг)</label>
+                                <input type="number" id="task3-m1" step="0.1" value="2" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-2 py-2 text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">v₁ (м/с)</label>
+                                <input type="number" id="task3-v1" step="0.1" value="3" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-2 py-2 text-white">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 mb-4">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">m₂ (кг)</label>
+                                <input type="number" id="task3-m2" step="0.1" value="3" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-2 py-2 text-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">v₂ (м/с)</label>
+                                <input type="number" id="task3-v2" step="0.1" value="-1" oninput="taskAnalysisData=null; drawTaskCanvas()" class="w-full bg-slate-900 border border-slate-600 rounded-md px-2 py-2 text-white">
+                            </div>
+                        </div>
+                        <button onclick="solveCollisionTask()" class="w-full mt-6 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-md transition-colors shadow-md">
+                            Решить
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Центральная панель: Canvas для задач -->
+            <div class="w-full lg:flex-1 h-[40vh] lg:h-full relative bg-slate-900 overflow-hidden" id="task-canvas-container">
+                <canvas id="taskCanvas" class="absolute inset-0 w-full h-full"></canvas>
+            </div>
+
+            <!-- Правая панель: Анализ задачи -->
+            <div id="task-analysis-panel" class="w-full lg:w-1/3 xl:w-1/4 h-[50vh] lg:h-full overflow-y-auto bg-slate-100 border-l border-slate-300 hidden flex-col shrink-0">
+                <div class="bg-white p-3 text-slate-800 font-semibold border-b border-slate-200 shadow-sm z-10 flex flex-col gap-2 sticky top-0">
+                    <div class="flex justify-between items-center w-full">
+                        <span class="text-lg" id="task-analysis-title">Решение задачи</span>
+                    </div>
+                </div>
+                <div class="flex-1 analysis-paper">
+                    <div id="task-analysis-content" class="text-sm sm:text-base text-slate-600 italic">
+                        Нажмите кнопку "Ответ"/"Решить" слева, чтобы увидеть подробный вывод.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- ГЛОБАЛЬНЫЕ КОНСТАНТЫ И ПАЛИТРЫ ---
+        const RADIUS = 25; 
+        const GRID_SIZE = 50; 
+        const G = 9.8; 
+        const DISP_SCALE = 10; 
+        
+        const vecConfig = {
+            'force':      { baseType: 'force', sym: 'F', color: '#ef4444', unit: 'Н', scale: 6 },     
+            'gravity':    { baseType: 'force', sym: 'Fт', color: '#ef4444', unit: 'Н', scale: 6 },    
+            'weight':     { baseType: 'force', sym: 'P', color: '#f97316', unit: 'Н', scale: 6 },     
+            'friction':   { baseType: 'force', sym: 'Fтр', color: '#78350f', unit: 'Н', scale: 6 },   
+            'normal':     { baseType: 'force', sym: 'N', color: '#0ea5e9', unit: 'Н', scale: 6 },     
+            'momentum':   { baseType: 'momentum', sym: 'p', color: '#166534', unit: 'кг·м/с', scale: 4 }, 
+            'velocity':   { baseType: 'velocity', sym: 'v', color: '#3b82f6', unit: 'м/с', scale: 10 },   
+            'acceleration': { baseType: 'acceleration', sym: 'a', color: '#22c55e', unit: 'м/с&sup2;', scale: 15 } 
+        };
+
+        const baseTypeConfig = {
+            'force':        { sym: 'F', resName: 'Равнодействующая сила', desc: 'всех сил, действующих на тело', unit: 'Н', scale: 6, resColor: '#dc2626' },
+            'momentum':     { sym: 'p', resName: 'Результирующий импульс', desc: 'всех импульсов', unit: 'кг·м/с', scale: 4, resColor: '#14532d' },
+            'velocity':     { sym: 'v', resName: 'Результирующая скорость', desc: 'всех скоростей, заданных для тела', unit: 'м/с', scale: 10, resColor: '#1d4ed8' },
+            'acceleration': { sym: 'a', resName: 'Суммарное ускорение', desc: 'всех ускорений, заданных для тела', unit: 'м/с&sup2;', scale: 15, resColor: '#15803d' }
+        };
+        
+        const palette = ['#3b82f6', '#8b5cf6', '#eab308', '#ec4899', '#14b8a6', '#f43f5e'];
+
+        // --- ВНЕШНИЙ ВИД И ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ---
+        function switchTab(tabId) {
+            const sandboxView = document.getElementById('view-sandbox');
+            const tasksView = document.getElementById('view-tasks');
+            const sandboxBtn = document.getElementById('tab-sandbox');
+            const tasksBtn = document.getElementById('tab-tasks');
+
+            if (tabId === 'sandbox') {
+                sandboxView.classList.remove('hidden');
+                sandboxView.classList.add('flex');
+                tasksView.classList.add('hidden');
+                tasksView.classList.remove('flex');
+                
+                sandboxBtn.className = 'px-6 py-2 rounded-md bg-blue-600 text-white font-medium transition-colors';
+                tasksBtn.className = 'px-6 py-2 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 font-medium transition-colors';
+                resizeCanvas();
+            } else {
+                sandboxView.classList.add('hidden');
+                sandboxView.classList.remove('flex');
+                tasksView.classList.remove('hidden');
+                tasksView.classList.add('flex');
+                
+                tasksBtn.className = 'px-6 py-2 rounded-md bg-blue-600 text-white font-medium transition-colors';
+                sandboxBtn.className = 'px-6 py-2 rounded-md text-slate-400 hover:text-white hover:bg-slate-700 font-medium transition-colors';
+                resizeTaskCanvas();
+            }
+        }
+
+        // Общие утилиты
+        function formatAngle(angle) {
+            let rounded = Math.round(angle);
+            if (Math.abs(angle - rounded) < 0.01) return rounded;
+            return parseFloat(angle.toFixed(2));
+        }
+
+        function getVecName(v, i) {
+            if (v.name) return v.name; 
+            const cfg = vecConfig[v.type];
+            return `${cfg.sym}<sub>${i+1}</sub>`;
+        }
+
+        function drawGenericArrow(context, x, y, dx, dy, color, width, label, isDashed = false, explicitAngleRad = null) {
+            if (dx === 0 && dy === 0) return;
+            const headLength = 10 + width * 1.5; 
+            const toX = x + dx;
+            const toY = y + dy;
+            const angle = explicitAngleRad !== null ? explicitAngleRad : Math.atan2(dy, dx);
+
+            context.beginPath();
+            if (isDashed) context.setLineDash([6, 5]); 
+            else context.setLineDash([]);
+            
+            context.moveTo(x, y);
+            context.lineTo(toX, toY);
+            context.strokeStyle = color;
+            context.lineWidth = width;
+            context.stroke();
+            context.setLineDash([]);
+            
+            context.beginPath();
+            context.moveTo(toX, toY);
+            context.lineTo(toX - headLength * Math.cos(angle - Math.PI / 6), toY - headLength * Math.sin(angle - Math.PI / 6));
+            context.lineTo(toX - headLength * Math.cos(angle + Math.PI / 6), toY - headLength * Math.sin(angle + Math.PI / 6));
+            context.lineTo(toX, toY);
+            context.fillStyle = color;
+            context.fill();
+
+            if (label) {
+                context.fillStyle = color;
+                context.font = "bold 15px monospace"; 
+                const textOffset = 28;
+                const textOffsetX = Math.cos(angle) * textOffset;
+                const textOffsetY = Math.sin(angle) * textOffset;
+                context.fillText(label, toX + textOffsetX - 15, toY + textOffsetY + 5);
+            }
+        }
+
+        function drawTaskArrowPolar(context, x, y, mag, angleDeg, color, width, label, isDashed = false, scale = 6) {
+            let rad = angleDeg * Math.PI / 180;
+            let dx = Math.cos(rad) * mag * scale;
+            let dy = -Math.sin(rad) * mag * scale;
+            drawGenericArrow(context, x, y, dx, dy, color, width, label, isDashed, -rad);
+        }
+
+        function drawDimensionLine(context, x1, y, x2, label) {
+            context.beginPath();
+            context.moveTo(x1, y);
+            context.lineTo(x2, y);
+            context.strokeStyle = '#cbd5e1';
+            context.lineWidth = 2;
+            context.stroke();
+            
+            // Засечки
+            context.beginPath();
+            context.moveTo(x1, y - 8); context.lineTo(x1, y + 8);
+            context.moveTo(x2, y - 8); context.lineTo(x2, y + 8);
+            context.stroke();
+
+            // Текст
+            if (label) {
+                context.fillStyle = '#f8fafc';
+                context.font = "bold 14px sans-serif";
+                context.textAlign = "center";
+                context.fillText(label, (x1 + x2) / 2, y - 10);
+                context.textAlign = "left"; 
+            }
+        }
+
+
+        // ==============================================================================
+        // ============================ ПЕСОЧНИЦА (СУЩЕСТВУЮЩАЯ) ========================
+        // ==============================================================================
+        let bodies = []; 
+        let selectedBodyId = null; 
+        let bodyCounter = 1; 
+        let surface = null; 
+        let appMode = 'edit'; 
+        let isDragging = false;
+        let dragTarget = null; 
+        let showGrid = true;
+
+        const canvas = document.getElementById('physicsCanvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        const bodiesListEl = document.getElementById('bodies-list');
+        const vectorFormEl = document.getElementById('vector-form-section');
+        const analysisPanel = document.getElementById('analysis-panel');
+        const analysisContent = document.getElementById('analysis-content');
+        const leftPanel = document.getElementById('left-panel');
+
+        function toggleGrid() {
+            showGrid = !showGrid;
+            document.getElementById('grid-toggle-text').innerText = showGrid ? 'Сетка: Вкл' : 'Сетка: Выкл';
+            drawCanvas();
+        }
+
+        function onVectorTypeChange(type) {
+            const angleInput = document.getElementById('input-vector-angle');
+            if (type === 'friction') {
+                angleInput.disabled = true; angleInput.value = '';
+                angleInput.placeholder = 'Авто (вдоль пов-ти)';
+                angleInput.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                angleInput.disabled = false; angleInput.placeholder = 'Градусы';
+                angleInput.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('view-sandbox').classList.contains('hidden')) return; // Работает только в песочнице
+            if (appMode === 'blueprint' || !selectedBodyId) return;
+            if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+            let b = bodies.find(body => body.id === selectedBodyId);
+            if (!b) return;
+
+            let moved = false;
+            if (e.key === 'ArrowUp') { b.y -= GRID_SIZE; moved = true; }
+            if (e.key === 'ArrowDown') { b.y += GRID_SIZE; moved = true; }
+            if (e.key === 'ArrowLeft') { b.x -= GRID_SIZE; moved = true; }
+            if (e.key === 'ArrowRight') { b.x += GRID_SIZE; moved = true; }
+
+            if (moved) {
+                e.preventDefault(); 
+                checkSurfaceSnap(b);
+                updateSystemForces(b);
+                drawCanvas();
+            }
+        });
+
+        function addSurface() {
+            if (surface) return;
+            const cx = canvas.width / 2;
+            const cy = canvas.height / 2 + 100;
+            surface = { x1: cx - 200, y1: cy, x2: cx + 200, y2: cy };
+            document.getElementById('btn-add-surface').classList.add('hidden');
+            document.getElementById('surface-stats').classList.remove('hidden');
+            onSurfaceChanged();
+        }
+
+        function removeSurface() {
+            surface = null;
+            document.getElementById('btn-add-surface').classList.remove('hidden');
+            document.getElementById('surface-stats').classList.add('hidden');
+            onSurfaceChanged();
+        }
+
+        function onSurfaceChanged() {
+            if (surface) {
+                let dx = surface.x2 - surface.x1;
+                let dy = surface.y2 - surface.y1;
+                let len = Math.hypot(dx, dy);
+                let angleDeg = Math.atan2(-dy, dx) * 180 / Math.PI; 
+                document.getElementById('surf-length').innerText = (len / 10).toFixed(1);
+                document.getElementById('input-surf-angle').value = formatAngle(angleDeg);
+            }
+            bodies.forEach(b => { checkSurfaceSnap(b); updateSystemForces(b); });
+            updateUI(); drawCanvas();
+        }
+
+        function setSurfaceAngle(newAngleDeg) {
+            if (!surface) return;
+            let angleDeg = parseFloat(newAngleDeg);
+            if (isNaN(angleDeg)) return;
+
+            let dx = surface.x2 - surface.x1;
+            let dy = surface.y2 - surface.y1;
+            let len = Math.hypot(dx, dy);
+
+            let rad = angleDeg * Math.PI / 180;
+            surface.x2 = surface.x1 + len * Math.cos(rad);
+            surface.y2 = surface.y1 - len * Math.sin(rad);
+
+            onSurfaceChanged();
+        }
+
+        function checkSurfaceSnap(b) {
+            b.isOnSurface = false;
+            if (!surface) return;
+
+            let dx = surface.x2 - surface.x1;
+            let dy = surface.y2 - surface.y1;
+            let len = Math.hypot(dx, dy);
+            if (len < 10) return;
+
+            let tx = dx / len; let ty = dy / len;
+            let nx = ty; let ny = -tx;
+
+            let acx = b.x - surface.x1;
+            let acy = b.y - surface.y1;
+
+            let proj = acx * tx + acy * ty;
+            let dist = acx * nx + acy * ny;
+
+            if (proj >= -b.r && proj <= len + b.r && Math.abs(dist - b.r) < 30) {
+                b.x = surface.x1 + tx * proj + nx * b.r;
+                b.y = surface.y1 + ty * proj + ny * b.r;
+                b.isOnSurface = true;
+                b.surfaceAngleMath = Math.atan2(-dy, dx); 
+            }
+        }
+
+        function createBody(x, y) {
+            const newBody = {
+                id: Date.now() + Math.random(),
+                name: `Тело ${bodyCounter++}`,
+                x: x, y: y, m: 1, r: RADIUS,
+                isOnSurface: false, surfaceAngleMath: 0,
+                vectors: [], color: palette[bodies.length % palette.length], analyzedData: null 
+            };
+            bodies.push(newBody);
+            checkSurfaceSnap(newBody); updateSystemForces(newBody); selectBody(newBody.id);
+        }
+
+        function selectBody(id) { selectedBodyId = id; updateUI(); }
+
+        function changeMass(id, newMass) {
+            const b = bodies.find(b => b.id === id);
+            if (b) {
+                let m = parseFloat(newMass);
+                if (!isNaN(m) && m > 0.01) {
+                    b.m = m; b.analyzedData = null; 
+                    updateSystemForces(b); updateUI();
+                }
+            }
+        }
+
+        function deleteBody(id) {
+            bodies = bodies.filter(b => b.id !== id);
+            if (selectedBodyId === id) {
+                selectedBodyId = null;
+                if (appMode === 'blueprint') returnToEditSandbox();
+            }
+            updateUI();
+        }
+
+        function addGravityToSelected() {
+            if (!selectedBodyId) return;
+            const b = bodies.find(b => b.id === selectedBodyId);
+            if (b.isOnSurface) return; 
+
+            if (!b.vectors.find(v => v.name === 'Fт')) {
+                b.vectors.push({ id: Date.now(), type: 'gravity', mag: parseFloat((b.m * G).toFixed(2)), angle: 270, name: 'Fт', isSystem: false });
+                b.analyzedData = null; updateUI();
+            }
+        }
+
+        function addVectorToSelected() {
+            if (!selectedBodyId) return;
+            
+            const typeInput = document.getElementById('input-vector-type');
+            const magInput = document.getElementById('input-vector-mag');
+            const angleInput = document.getElementById('input-vector-angle');
+            
+            const type = typeInput.value;
+            const mag = parseFloat(magInput.value);
+            let angle = parseFloat(angleInput.value);
+
+            const body = bodies.find(b => b.id === selectedBodyId);
+
+            if (type === 'friction') {
+                if (!body.isOnSurface) {
+                    alert('Для силы трения необходима поверхность. Добавьте поверхность и расположите тело на ней.'); return;
+                }
+                if (isNaN(mag)) {
+                    alert('Введите корректное числовое значение для модуля силы трения.'); return;
+                }
+                angle = 0; 
+            } else {
+                if (isNaN(mag) || isNaN(angle)) {
+                    alert("Введите корректные числовые значения для модуля и угла."); return;
+                }
+            }
+
+            body.vectors.push({ id: Date.now(), type: type, mag: mag, angle: angle, isSystem: false });
+            body.analyzedData = null; 
+            updateSystemForces(body); 
+
+            magInput.value = '';
+            if (type !== 'friction') angleInput.value = '';
+            updateUI();
+        }
+
+        function deleteVector(bodyId, vectorId) {
+            const body = bodies.find(b => b.id === bodyId);
+            if (body) {
+                body.vectors = body.vectors.filter(v => v.id !== vectorId);
+                body.analyzedData = null; 
+                updateSystemForces(body); updateUI();
+            }
+        }
+
+        function updateSystemForces(b) {
+            b.vectors = b.vectors.filter(v => !v.isSystem);
+            if (!b.isOnSurface) {
+                b.vectors = b.vectors.filter(v => v.type !== 'friction');
+                return;
+            }
+
+            let alphaRad = b.surfaceAngleMath;
+            let alphaDeg = alphaRad * 180 / Math.PI;
+            let mg = b.m * G;
+
+            b.vectors.push({ id: 'sys_mg', type: 'gravity', mag: parseFloat(mg.toFixed(2)), angle: 270, name: 'Fт', isSystem: true });
+
+            let appPar = 0, appPerp = 0;
+            b.vectors.forEach(v => {
+                if (vecConfig[v.type].baseType !== 'force' || v.type === 'friction') return;
+                let vRad = v.angle * Math.PI / 180;
+                let relRad = vRad - alphaRad;
+                appPar += v.mag * Math.cos(relRad);
+                appPerp += v.mag * Math.sin(relRad);
+            });
+
+            let nMag = mg * Math.cos(alphaRad) - appPerp;
+            if (nMag < 0) nMag = 0; 
+            if (nMag > 0) {
+                let nAngle = (alphaDeg + 90) % 360;
+                if (nAngle < 0) nAngle += 360;
+                b.vectors.push({ id: 'sys_N', type: 'normal', mag: parseFloat(nMag.toFixed(2)), angle: nAngle, name: 'N', isSystem: true });
+            }
+
+            b.vectors.forEach(v => {
+                if (v.type === 'friction') {
+                    let ftrAngle = appPar > 0 ? alphaDeg + 180 : alphaDeg;
+                    ftrAngle = (ftrAngle % 360 + 360) % 360;
+                    v.angle = ftrAngle;
+                }
+            });
+        }
+
+        function resetAll() {
+            bodies = []; surface = null; selectedBodyId = null; bodyCounter = 1;
+            if (appMode === 'blueprint') returnToEditSandbox();
+            updateUI();
+        }
+
+        function getBodyAcceleration(b) {
+            let ax_exp = 0, ay_exp = 0, hasExplicitA = false;
+            let sumFx = 0, sumFy = 0, hasForce = false;
+
+            b.vectors.forEach(v => {
+                const rad = v.angle * Math.PI / 180;
+                const c = Math.cos(rad); const s = Math.sin(rad); 
+                if (vecConfig[v.type].baseType === 'acceleration') {
+                    ax_exp += v.mag * c; ay_exp += v.mag * s; hasExplicitA = true;
+                } else if (vecConfig[v.type].baseType === 'force' || v.isSystem) {
+                    sumFx += v.mag * c; sumFy += v.mag * s; hasForce = true;
+                }
+            });
+
+            if (hasExplicitA) return { ax: ax_exp, ay: ay_exp, valid: true };
+            else if (hasForce) return { ax: sumFx / b.m, ay: sumFy / b.m, valid: true };
+            return { ax: 0, ay: 0, valid: false };
+        }
+
+        function getBodyVelocity(b) {
+            let v0x = 0, v0y = 0;
+            b.vectors.forEach(v => {
+                if (vecConfig[v.type].baseType === 'velocity') {
+                    const rad = v.angle * Math.PI / 180;
+                    v0x += v.mag * Math.cos(rad); v0y += v.mag * Math.sin(rad);
+                }
+            });
+            return { v0x, v0y };
+        }
+
+        function analyzeSelectedBody() {
+            if (!selectedBodyId) { alert("Пожалуйста, сначала выберите тело (кликните по нему)."); return; }
+            const b = bodies.find(body => body.id === selectedBodyId);
+            if (!b) return;
+
+            let html = `<h2 class="text-xl font-bold mb-4 font-sans text-slate-800 border-b pb-2">Задача: ${b.name}</h2>`;
+
+            if (b.vectors.length === 0) {
+                html += `<p class="font-sans text-slate-600">На теле нет заданных векторов. Добавьте векторы через левую панель.</p>`;
+                showAnalysisPanelSandbox(html, 'statics'); return;
+            }
+
+            const baseTypes = [...new Set(b.vectors.map(v => vecConfig[v.type].baseType))];
+            if (baseTypes.length > 1) {
+                html += `<div class="font-sans font-bold text-red-600 border border-red-300 bg-red-50 p-3 rounded leading-relaxed">
+                            На теле заданы векторы разных типов.<br><br>Для автоматического анализа статики/динамики оставьте векторы только одного физического типа.
+                         </div>`;
+                showAnalysisPanelSandbox(html, 'statics'); return;
+            }
+
+            const bType = baseTypes[0];
+            const resCfg = baseTypeConfig[bType];
+
+            let rx = 0; let ry = 0;
+
+            html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4">`;
+            html += `<div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+            if (bType === 'force') {
+                html += `m = ${b.m} кг<br>`;
+                if (b.isOnSurface) html += `Угол накл. &alpha; = ${formatAngle(b.surfaceAngleMath * 180 / Math.PI)}&deg;<br>`;
+            }
+            b.vectors.forEach((v, i) => {
+                let vName = getVecName(v, i);
+                let autoText = (v.isSystem || v.type === 'friction') ? ' (авто)' : '';
+                html += `${vName} = ${v.mag} ${vecConfig[v.type].unit}<br>&alpha;<sub>${v.name ? v.name : i+1}</sub> = ${formatAngle(v.angle)}&deg;${autoText}<br>`;
+            });
+            html += `</div></div>`;
+            
+            html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+            html += `${resCfg.sym} - ?<br>`;
+            if (bType === 'force') html += `a - ?`;
+            html += `</div></div></div>`; 
+
+            html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+            html += `<p class="mb-4 font-sans text-slate-700 leading-relaxed">Находим ${resCfg.resName.toLowerCase()} ${resCfg.sym} как векторную сумму ${resCfg.desc}.</p>`;
+            
+            let vxFormula = `${resCfg.sym}<sub>x</sub> = `; let vxNumbers = ``;
+            let vyFormula = `${resCfg.sym}<sub>y</sub> = `; let vyNumbers = ``;
+
+            b.vectors.forEach((v, i) => {
+                const rad = v.angle * Math.PI / 180;
+                const vx = v.mag * Math.cos(rad); const vy = v.mag * Math.sin(rad); 
+                rx += vx; ry += vy;
+                const sign = (i === 0) ? "" : " + ";
+                const vName = getVecName(v, i);
+                let angleSub = v.name ? v.name : i+1;
+                vxFormula += `${sign}${vName}&middot;cos &alpha;<sub>${angleSub}</sub>`;
+                vyFormula += `${sign}${vName}&middot;sin &alpha;<sub>${angleSub}</sub>`;
+                vxNumbers += `${sign}${v.mag}&middot;cos(${formatAngle(v.angle)}&deg;)`;
+                vyNumbers += `${sign}${v.mag}&middot;sin(${formatAngle(v.angle)}&deg;)`;
+            });
+
+            html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 overflow-x-auto whitespace-nowrap pb-2 text-slate-800 bg-blue-50/50 p-2 rounded-r">`;
+            html += `${vxFormula} <br>= ${vxNumbers} = <b>${rx.toFixed(2)} ${resCfg.unit}</b><br><br>`;
+            html += `${vyFormula} <br>= ${vyNumbers} = <b>${ry.toFixed(2)} ${resCfg.unit}</b></div>`;
+
+            const rMag = Math.hypot(rx, ry);
+            let rAngle = Math.atan2(ry, rx) * 180 / Math.PI;
+            if (rAngle < 0) rAngle += 360;
+
+            html += `<p class="mb-2 font-sans text-slate-700">Модуль результирующего вектора:</p><div class="font-mono mb-4 pl-3 border-l-2 border-blue-400 bg-blue-50/50 p-2 rounded-r">${resCfg.sym} = &radic;(${resCfg.sym}<sub>x</sub>&sup2; + ${resCfg.sym}<sub>y</sub>&sup2;) <br>= &radic;(${rx.toFixed(2)}&sup2; + ${ry.toFixed(2)}&sup2;) = <b>${rMag.toFixed(2)} ${resCfg.unit}</b></div>`;
+
+            let directionText = rMag < 0.01 ? "вектор равен нулю" : `угол ${formatAngle(rAngle)}&deg; (от положительного направления оси X)`;
+
+            let aMagStr = "";
+            if (bType === 'force') {
+                const ax = rx / b.m; const ay = ry / b.m; const aMag = Math.hypot(ax, ay);
+                aMagStr = aMag.toFixed(2);
+                html += `<p class="mb-2 font-sans text-slate-700">Ускорение тела (по второму закону Ньютона):</p><div class="font-mono mb-6 pl-3 border-l-2 border-green-400 bg-green-50/50 p-2 rounded-r">a = F / m <br>= ${rMag.toFixed(2)} / ${b.m} = <b>${aMagStr} м/с&sup2;</b></div>`;
+                b.analyzedData = { type: 'statics', rx, ry, baseType: bType, ax, ay };
+            } else {
+                b.analyzedData = { type: 'statics', rx, ry, baseType: bType };
+            }
+
+            html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">`;
+            html += `Ответ: ${resCfg.resName} ${resCfg.sym} = ${rMag.toFixed(2)} ${resCfg.unit}, направление: ${directionText};`;
+            if (bType === 'force') html += ` Ускорение тела a = ${aMagStr} м/с&sup2;.`;
+            html += `</div>`;
+
+            showAnalysisPanelSandbox(html, 'statics');
+        }
+
+        function analyzeKinematics() {
+            if (!selectedBodyId) { alert("Пожалуйста, выберите тело."); return; }
+            const b = bodies.find(body => body.id === selectedBodyId);
+            if (!b) return;
+
+            const timeInput = document.getElementById('input-time-t').value;
+            const t = parseFloat(timeInput);
+            if (isNaN(t) || t <= 0) { alert("Введите корректное время t > 0."); return; }
+
+            const { ax, ay, valid } = getBodyAcceleration(b);
+            const { v0x, v0y } = getBodyVelocity(b);
+            
+            if (!valid && v0x === 0 && v0y === 0) {
+                alert("Для расчёта движения задайте ускорение, силы или начальную скорость."); return;
+            }
+
+            const sx = v0x * t + 0.5 * ax * t * t; const sy = v0y * t + 0.5 * ay * t * t; const sMag = Math.hypot(sx, sy);
+            const vx = v0x + ax * t; const vy = v0y + ay * t; const vMag = Math.hypot(vx, vy);
+            const aMag = Math.hypot(ax, ay); const v0Mag = Math.hypot(v0x, v0y);
+
+            b.analyzedData = { type: 'kinematics', t, v0x, v0y, ax, ay, sx, sy, vx, vy, sMag, vMag, aMag, v0Mag };
+
+            let html = `<h2 class="text-xl font-bold mb-4 font-sans text-slate-800 border-b pb-2">Кинематика: ${b.name}</h2>`;
+            html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+            html += `v<sub>0</sub> = ${v0Mag.toFixed(2)} м/с<br>a = ${aMag.toFixed(2)} м/с&sup2;<br>t = ${t} с<br></div></div>`;
+            html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">s - ?<br>v - ?</div></div></div>`;
+
+            html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Проекции перемещения (s = v<sub>0</sub>t + at&sup2;/2):</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 overflow-x-auto whitespace-nowrap pb-2 text-slate-800 bg-blue-50/50 p-2 rounded-r">`;
+            html += `s<sub>x</sub> = ${v0x.toFixed(2)} &middot; ${t} + (${ax.toFixed(2)} &middot; ${t}&sup2;) / 2 = <b>${sx.toFixed(2)} м</b><br><br>`;
+            html += `s<sub>y</sub> = ${v0y.toFixed(2)} &middot; ${t} + (${ay.toFixed(2)} &middot; ${t}&sup2;) / 2 = <b>${sy.toFixed(2)} м</b></div>`;
+
+            html += `<p class="mb-2 font-sans text-slate-700">Модуль перемещения:</p><div class="font-mono mb-4 pl-3 border-l-2 border-blue-400 bg-blue-50/50 p-2 rounded-r">s = &radic;(${sx.toFixed(2)}&sup2; + ${sy.toFixed(2)}&sup2;) = <b>${sMag.toFixed(2)} м</b></div>`;
+
+            html += `<p class="mb-2 font-sans text-slate-700">Конечная скорость (v = v<sub>0</sub> + at):</p><div class="font-mono mb-4 pl-3 border-l-2 border-blue-400 bg-blue-50/50 p-2 rounded-r">`;
+            html += `v<sub>x</sub> = ${v0x.toFixed(2)} + ${ax.toFixed(2)} &middot; ${t} = <b>${vx.toFixed(2)} м/с</b><br><br>`;
+            html += `v<sub>y</sub> = ${v0y.toFixed(2)} + ${ay.toFixed(2)} &middot; ${t} = <b>${vy.toFixed(2)} м/с</b><br><br>`;
+            html += `v = &radic;(${vx.toFixed(2)}&sup2; + ${vy.toFixed(2)}&sup2;) = <b>${vMag.toFixed(2)} м/с</b></div>`;
+
+            html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: Перемещение s = ${sMag.toFixed(2)} м, конечная скорость v = ${vMag.toFixed(2)} м/с.</div>`;
+
+            showAnalysisPanelSandbox(html, 'kinematics');
+        }
+
+        function showAnalysisPanelSandbox(htmlContent, analysisType) {
+            analysisContent.innerHTML = htmlContent;
+            analysisPanel.classList.remove('hidden'); analysisPanel.classList.add('flex');
+            appMode = 'blueprint'; leftPanel.classList.add('hidden');
+            
+            document.getElementById('legend-projections').classList.add('hidden');
+            document.getElementById('legend-projections').classList.remove('flex');
+            document.getElementById('legend-kinematics').classList.add('hidden');
+            document.getElementById('legend-kinematics').classList.remove('flex');
+
+            if (analysisType === 'statics') {
+                document.getElementById('legend-projections').classList.remove('hidden');
+                document.getElementById('legend-projections').classList.add('flex');
+            } else if (analysisType === 'kinematics') {
+                document.getElementById('legend-kinematics').classList.remove('hidden');
+                document.getElementById('legend-kinematics').classList.add('flex');
+            }
+            resizeCanvas(); 
+            if (window.innerWidth < 1024) analysisPanel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function returnToEditSandbox() {
+            appMode = 'edit';
+            analysisPanel.classList.add('hidden'); analysisPanel.classList.remove('flex');
+            leftPanel.classList.remove('hidden');
+            document.getElementById('legend-projections').classList.add('hidden');
+            document.getElementById('legend-projections').classList.remove('flex');
+            document.getElementById('legend-kinematics').classList.add('hidden');
+            document.getElementById('legend-kinematics').classList.remove('flex');
+            resizeCanvas();
+        }
+
+        // --- ВЗАИМОДЕЙСТВИЕ ---
+        function getMousePos(e, c) {
+            const rect = c.getBoundingClientRect();
+            const scaleX = c.width / rect.width;
+            const scaleY = c.height / rect.height;
+            return { mx: (e.clientX - rect.left) * scaleX, my: (e.clientY - rect.top) * scaleY };
+        }
+
+        function endDrag() {
+            if (isDragging && dragTarget && dragTarget.type === 'body') {
+                let b = bodies.find(body => body.id === dragTarget.id);
+                if (b) {
+                    b.x = Math.floor(b.x / GRID_SIZE) * GRID_SIZE + (GRID_SIZE / 2);
+                    b.y = Math.floor(b.y / GRID_SIZE) * GRID_SIZE + (GRID_SIZE / 2);
+                    checkSurfaceSnap(b); updateSystemForces(b); drawCanvas();
+                }
+            }
+            isDragging = false; dragTarget = null; 
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (appMode === 'blueprint') return; 
+            const {mx, my} = getMousePos(e, canvas);
+
+            if (surface) {
+                if (Math.hypot(mx - surface.x1, my - surface.y1) < 15) { isDragging = true; dragTarget = {type: 'surfLeft'}; return; }
+                if (Math.hypot(mx - surface.x2, my - surface.y2) < 15) { isDragging = true; dragTarget = {type: 'surfRight'}; return; }
+            }
+
+            let clickedBody = bodies.find(b => mx >= b.x - b.r && mx <= b.x + b.r && my >= b.y - b.r && my <= b.y + b.r);
+            if (clickedBody) {
+                isDragging = true; dragTarget = {type: 'body', id: clickedBody.id}; selectBody(clickedBody.id); return;
+            }
+
+            const snappedX = Math.floor(mx / GRID_SIZE) * GRID_SIZE + (GRID_SIZE / 2);
+            const snappedY = Math.floor(my / GRID_SIZE) * GRID_SIZE + (GRID_SIZE / 2);
+            createBody(snappedX, snappedY);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDragging || appMode === 'blueprint') return;
+            const {mx, my} = getMousePos(e, canvas);
+
+            if (dragTarget.type === 'surfLeft') { surface.x1 = mx; surface.y1 = my; onSurfaceChanged(); }
+            else if (dragTarget.type === 'surfRight') { surface.x2 = mx; surface.y2 = my; onSurfaceChanged(); }
+            else if (dragTarget.type === 'body') {
+                let b = bodies.find(body => body.id === dragTarget.id);
+                if (b) {
+                    b.x = mx; b.y = my; checkSurfaceSnap(b); updateSystemForces(b); drawCanvas();
+                }
+            }
+        });
+
+        window.addEventListener('mouseup', endDrag);
+        window.addEventListener('mouseleave', endDrag);
+
+        function updateUI() {
+            if (appMode === 'blueprint') return; 
+
+            bodiesListEl.innerHTML = '';
+            if (bodies.length === 0) bodiesListEl.innerHTML = '<div class="text-center text-slate-500 text-sm mt-4">Нет тел. Кликните на сетке справа.</div>';
+
+            bodies.forEach(b => {
+                const isSelected = b.id === selectedBodyId;
+                const el = document.createElement('div');
+                el.className = `p-3 rounded-md bg-slate-800 border border-slate-700 transition-colors cursor-pointer ${isSelected ? 'body-card-selected' : 'hover:bg-slate-700'}`;
+                el.onclick = (e) => { if(e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON' && !e.target.closest('button')) selectBody(b.id); };
+
+                el.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-2"><div class="w-4 h-4 rounded border border-slate-400" style="background-color: ${b.color}"></div><span class="font-semibold text-slate-200">${b.name}</span></div>
+                        <button onclick="deleteBody(${b.id})" class="text-slate-500 hover:text-red-400 p-1" title="Удалить тело"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                    </div>
+                    <div class="mt-2 flex items-center justify-between gap-2 text-sm">
+                        <div class="flex items-center gap-1"><span class="text-slate-400">m =</span><input type="number" step="0.1" value="${b.m}" onchange="changeMass(${b.id}, this.value)" class="w-16 bg-slate-900 border border-slate-600 rounded px-1 py-0.5 text-white text-center font-mono"><span class="text-slate-400">кг</span></div>
+                        <span class="text-slate-500 text-xs">${b.vectors.length} векторов</span>
+                    </div>`;
+                bodiesListEl.appendChild(el);
+            });
+
+            const selectedBody = bodies.find(b => b.id === selectedBodyId);
+            if (selectedBody) {
+                vectorFormEl.classList.remove('hidden');
+                document.getElementById('selected-body-name').innerHTML = `<div class="w-3 h-3 rounded" style="background-color: ${selectedBody.color}"></div>Векторы (${selectedBody.name})`;
+                onVectorTypeChange(document.getElementById('input-vector-type').value);
+                
+                const vectorsList = document.getElementById('vectors-list');
+                vectorsList.innerHTML = '';
+                if(selectedBody.vectors.length === 0) vectorsList.innerHTML = '<div class="text-xs text-slate-500">Нет добавленных векторов.</div>';
+                
+                selectedBody.vectors.forEach((v, i) => {
+                    const cfg = vecConfig[v.type]; const vName = getVecName(v, i); const vColor = cfg.color;
+                    let delBtn = v.isSystem ? `<span class="text-xs text-slate-500 px-1" title="Добавлено автоматически">Авто</span>` : `<button onclick="deleteVector(${selectedBody.id}, ${v.id})" class="text-slate-500 hover:text-red-400"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>`;
+                    vectorsList.innerHTML += `<div class="flex justify-between items-center bg-slate-800 p-2 rounded text-sm border border-slate-700" style="border-left-width: 4px; border-left-color: ${vColor}"><span class="font-mono text-slate-200">${vName} = ${v.mag} ${cfg.unit}, &ang;${formatAngle(v.angle)}&deg;</span>${delBtn}</div>`;
+                });
+            } else {
+                vectorFormEl.classList.add('hidden');
+            }
+            drawCanvas();
+        }
+
+        function drawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (showGrid) {
+                ctx.strokeStyle = appMode === 'blueprint' ? 'rgba(51, 65, 85, 0.4)' : 'rgba(255, 255, 255, 0.1)'; 
+                ctx.lineWidth = 1; ctx.beginPath();
+                for(let i=0; i<canvas.width; i+=GRID_SIZE) { ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); }
+                for(let i=0; i<canvas.height; i+=GRID_SIZE) { ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); }
+                ctx.stroke();
+            }
+
+            if (surface) {
+                ctx.beginPath(); ctx.moveTo(surface.x1, surface.y1); ctx.lineTo(surface.x2, surface.y2);
+                ctx.strokeStyle = appMode === 'blueprint' ? '#cbd5e1' : '#64748b'; ctx.lineWidth = appMode === 'blueprint' ? 4 : 3; ctx.stroke();
+
+                let dx = surface.x2 - surface.x1; let dy = surface.y2 - surface.y1; let len = Math.hypot(dx, dy);
+                let tx = dx / len; let ty = dy / len; let nx = ty; let ny = -tx; 
+                for (let i = 10; i < len; i += 20) {
+                    let px = surface.x1 + tx * i; let py = surface.y1 + ty * i;
+                    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - nx * 10, py - ny * 10);
+                    ctx.strokeStyle = appMode === 'blueprint' ? '#94a3b8' : '#475569'; ctx.lineWidth = 2; ctx.stroke();
+                }
+                if (appMode === 'edit') {
+                    ctx.beginPath(); ctx.arc(surface.x1, surface.y1, 8, 0, Math.PI * 2); ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.stroke();
+                    ctx.beginPath(); ctx.arc(surface.x2, surface.y2, 8, 0, Math.PI * 2); ctx.fillStyle = '#cbd5e1'; ctx.fill(); ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.stroke();
+                }
+            }
+
+            bodies.forEach(b => {
+                let rotationAngle = b.isOnSurface ? -b.surfaceAngleMath : 0;
+
+                if (b.analyzedData && b.analyzedData.type === 'kinematics' && appMode === 'blueprint') {
+                    const d = b.analyzedData;
+                    const finalX = b.x + d.sx * DISP_SCALE; const finalY = b.y - d.sy * DISP_SCALE; 
+
+                    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(rotationAngle);
+                    ctx.beginPath(); ctx.rect(-b.r, -b.r, b.r * 2, b.r * 2); ctx.fillStyle = b.color; ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1.0; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.stroke();
+                    ctx.restore();
+
+                    ctx.save(); ctx.translate(finalX, finalY); ctx.rotate(rotationAngle);
+                    ctx.beginPath(); ctx.setLineDash([5, 5]); ctx.rect(-b.r, -b.r, b.r * 2, b.r * 2); ctx.strokeStyle = b.color; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+                    ctx.restore();
+
+                    if (d.sMag > 0.01) drawGenericArrow(ctx, b.x, b.y, d.sx * DISP_SCALE, -d.sy * DISP_SCALE, '#facc15', 3.5, `s=${d.sMag.toFixed(1)}`);
+                    if (d.v0Mag > 0.01) drawGenericArrow(ctx, b.x, b.y, d.v0x * vecConfig['velocity'].scale, -d.v0y * vecConfig['velocity'].scale, vecConfig['velocity'].color, 2.5, `v0=${d.v0Mag.toFixed(1)}`);
+                    if (d.aMag > 0.01) {
+                        let aRad = Math.atan2(-d.ay, d.ax);
+                        drawGenericArrow(ctx, b.x, b.y - 15, d.ax * vecConfig['acceleration'].scale, -d.ay * vecConfig['acceleration'].scale, vecConfig['acceleration'].color, 2.5, `a=${d.aMag.toFixed(1)}`, true, aRad);
+                    }
+                    if (d.vMag > 0.01) drawGenericArrow(ctx, finalX, finalY, d.vx * vecConfig['velocity'].scale, -d.vy * vecConfig['velocity'].scale, '#1d4ed8', 3, `v=${d.vMag.toFixed(1)}`);
+                } else {
+                    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(rotationAngle); 
+                    ctx.beginPath(); ctx.rect(-b.r, -b.r, b.r * 2, b.r * 2); ctx.fillStyle = b.color; ctx.fill(); ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.stroke();
+                    
+                    if (b.id === selectedBodyId && appMode === 'edit') {
+                        ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 3; ctx.strokeRect(-b.r, -b.r, b.r * 2, b.r * 2);
+                        ctx.strokeStyle = 'rgba(96, 165, 250, 0.4)'; ctx.strokeRect(-b.r - 4, -b.r - 4, b.r * 2 + 8, b.r * 2 + 8);
+                    }
+                    if (appMode === 'edit') {
+                        ctx.fillStyle = '#ffffff'; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                        ctx.fillText(`m=${b.m}кг`, 0, 0); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+                    }
+                    ctx.restore(); 
+
+                    b.vectors.forEach((v, i) => {
+                        const cfg = vecConfig[v.type]; const rad = v.angle * Math.PI / 180;
+                        const vx = v.mag * Math.cos(rad); const vy = -v.mag * Math.sin(rad); 
+                        const vName = getVecName(v, i); const label = appMode === 'blueprint' ? `${vName}=${v.mag}` : v.mag;
+                        let width = appMode === 'blueprint' ? (v.isSystem ? 3.5 : 3) : 2.5;
+                        drawGenericArrow(ctx, b.x, b.y, vx * cfg.scale, vy * cfg.scale, cfg.color, width, label, false, -rad); 
+                    });
+
+                    if (b.analyzedData && b.analyzedData.type === 'statics' && appMode === 'blueprint') {
+                        const { rx, ry, baseType, ax, ay } = b.analyzedData;
+                        const resCfg = baseTypeConfig[baseType];
+                        const rMag = Math.hypot(rx, ry);
+                        
+                        if (b.isOnSurface && baseType === 'force') {
+                            let alphaRad = b.surfaceAngleMath; let alphaDeg = alphaRad * 180 / Math.PI; let mg = b.m * G;
+                            let fPar = mg * Math.sin(alphaRad); let fPerp = mg * Math.cos(alphaRad);
+
+                            if (Math.abs(fPar) > 0.1) {
+                                let angPar = fPar > 0 ? alphaDeg + 180 : alphaDeg; angPar = (angPar % 360 + 360) % 360;
+                                let radP = angPar * Math.PI / 180;
+                                drawGenericArrow(ctx, b.x, b.y, Math.cos(radP) * Math.abs(fPar) * vecConfig['force'].scale, -Math.sin(radP) * Math.abs(fPar) * vecConfig['force'].scale, '#94a3b8', 2, 'Fт_пар', true, -radP);
+                            }
+                            if (Math.abs(fPerp) > 0.1) {
+                                let angPerp = alphaDeg + 270; angPerp = (angPerp % 360 + 360) % 360;
+                                let radP = angPerp * Math.PI / 180;
+                                drawGenericArrow(ctx, b.x, b.y, Math.cos(radP) * Math.abs(fPerp) * vecConfig['force'].scale, -Math.sin(radP) * Math.abs(fPerp) * vecConfig['force'].scale, '#94a3b8', 2, 'Fт_перп', true, -radP);
+                            }
+                        }
+
+                        if (rMag > 0.01) {
+                            let rRad = Math.atan2(-ry, rx);
+                            drawGenericArrow(ctx, b.x, b.y, rx * resCfg.scale, -ry * resCfg.scale, resCfg.resColor, 4.5, `${resCfg.sym}=${rMag.toFixed(1)}`, false, rRad);
+                            if (baseType === 'force') {
+                                const aCfg = vecConfig['acceleration']; const aMag = Math.hypot(ax, ay); const offset = 18; let aRad = Math.atan2(-ay, ax);
+                                drawGenericArrow(ctx, b.x, b.y - offset, ax * aCfg.scale, -ay * aCfg.scale, '#fdba74', 3, `a=${aMag.toFixed(1)}`, true, aRad);
+                            }
+                        }
+                    }
+                }
+                
+                ctx.fillStyle = '#f8fafc'; ctx.font = "bold 13px sans-serif"; ctx.fillText(b.name, b.x - b.r, b.y - 45); 
+            });
+        }
+
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width; canvas.height = rect.height;
+            drawCanvas();
+        }
+
+        // ==============================================================================
+        // ================================= ВКАЛДКА ЗАДАЧИ =============================
+        // ==============================================================================
+
+        const taskCanvas = document.getElementById('taskCanvas');
+        const taskCtx = taskCanvas.getContext('2d');
+        const taskCanvasContainer = document.getElementById('task-canvas-container');
+        
+        let currentMainTask = 'kinematics';
+        let currentSubtask = 'a';
+        let taskAnalysisData = null; // Хранит расчёты для перерисовки чертежа задач
+
+        function resizeTaskCanvas() {
+            const rect = taskCanvasContainer.getBoundingClientRect();
+            taskCanvas.width = rect.width; taskCanvas.height = rect.height;
+            drawTaskCanvas();
+        }
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('view-tasks').classList.contains('hidden')) resizeTaskCanvas();
+        });
+
+        function switchMainTask(val) {
+            currentMainTask = val;
+            taskAnalysisData = null; // Сброс результатов
+            
+            document.getElementById('task-group-kinematics').classList.add('hidden');
+            document.getElementById('task-group-forces').classList.add('hidden');
+            document.getElementById('task-group-collision').classList.add('hidden');
+            
+            document.getElementById('task-group-' + val).classList.remove('hidden');
+            
+            closeTaskAnalysis();
+            drawTaskCanvas();
+        }
+
+        function switchSubtask(mode) {
+            currentSubtask = mode;
+            taskAnalysisData = null; // Сброс результатов
+            
+            ['a','b','c','d','e','f'].forEach(id => {
+                document.getElementById(`task-panel-${id}`).classList.add('hidden');
+                let btn = document.getElementById(`subtab-${id}`);
+                btn.classList.remove('subtab-active');
+                btn.classList.add('subtab-inactive');
+            });
+            
+            document.getElementById(`task-panel-${mode}`).classList.remove('hidden');
+            let btn = document.getElementById(`subtab-${mode}`);
+            btn.classList.remove('subtab-inactive');
+            btn.classList.add('subtab-active');
+            
+            const globalPanel = document.getElementById('task-global-a-container');
+            if (mode === 'e' || mode === 'f') {
+                globalPanel.classList.add('hidden');
+            } else {
+                globalPanel.classList.remove('hidden');
+            }
+            
+            closeTaskAnalysis();
+            document.getElementById('task-hint-box').classList.add('hidden');
+            
+            drawTaskCanvas();
+        }
+
+        function showHint() {
+            const hintBox = document.getElementById('task-hint-box');
+            let hintHtml = '';
+            
+            switch(currentSubtask) {
+                case 'a': hintHtml = "l = v<sub>0</sub>t + at&sup2;/2<br>v<sub>0</sub> = 0  &rArr;  l = at&sup2;/2"; break;
+                case 'b': hintHtml = "Путь пропорционален квадрату времени:<br>s<sub>2</sub> / s<sub>1</sub> = (t<sub>2</sub> / t<sub>1</sub>)&sup2;"; break;
+                case 'c': hintHtml = "Путь за n-ю секунду равен:<br>s<sub>n</sub> = a(2n - 1) / 2"; break;
+                case 'd': hintHtml = "s<sub>n</sub> / s<sub>1</sub> = n&sup2;"; break;
+                case 'e': hintHtml = "Из формулы s = at&sup2;/2 выражаем a:<br>a = 2s / t&sup2;"; break;
+                case 'f': hintHtml = "Из формулы s = at&sup2;/2 выражаем t:<br>t = &radic;(2s / a)"; break;
+            }
+            
+            hintBox.innerHTML = hintHtml;
+            hintBox.classList.remove('hidden');
+        }
+
+        function drawTaskBlock(ctx, x, y, label, color) {
+            ctx.beginPath(); ctx.rect(x - RADIUS, y - RADIUS, RADIUS * 2, RADIUS * 2);
+            ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.stroke();
+            if(label) {
+                ctx.fillStyle = '#f8fafc'; ctx.font = "bold 12px sans-serif";
+                ctx.fillText(label, x - RADIUS, y - RADIUS - 8);
+            }
+        }
+
+        // ====== ДИСПЕТЧЕРЫ ЗАДАЧ ======
+
+        // ЗАДАЧА 1: КИНЕМАТИКА
+        function solveKinematicsTask() {
+            let html = "";
+            let aGlobal = parseFloat(document.getElementById('task-global-a').value) || 0;
+
+            if (currentSubtask === 'a') {
+                let t = parseFloat(document.getElementById('task-a-t').value) || 0;
+                let s = (aGlobal * t * t) / 2;
+                let v = aGlobal * t;
+                
+                document.getElementById('task-analysis-title').innerText = "Решение: Вывод формулы пути";
+                html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+                html += `v<sub>0</sub> = 0 м/с<br>a = ${aGlobal} м/с&sup2;<br>t = ${t} с<br></div></div>`;
+                html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">l - ?</div></div></div>`;
+                html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Запишем формулу перемещения при равноускоренном движении:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">l = v<sub>0</sub>t + at&sup2;/2</div>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Так как движение без начальной скорости, то <b>v<sub>0</sub> = 0</b>:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">l = at&sup2;/2</div>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">l = ${aGlobal} &middot; ${t}&sup2; / 2 = <b>${s.toFixed(2)} м</b></div>`;
+                html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: Путь l = ${s.toFixed(2)} м.</div>`;
+            
+                taskAnalysisData = { solved: true, subtask: 'a', s, v, a: aGlobal, t };
+
+            } else if (currentSubtask === 'b') {
+                let t1 = 1, t2 = 2;
+                let s1 = (aGlobal * t1 * t1) / 2;
+                let s2 = (aGlobal * t2 * t2) / 2;
+                let ratio = (t2 / t1) ** 2;
+
+                document.getElementById('task-analysis-title').innerText = "Решение: Сравнение путей";
+                html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+                html += `v<sub>0</sub> = 0 м/с<br>a = ${aGlobal} м/с&sup2;<br>t<sub>1</sub> = 1 с<br>t<sub>2</sub> = 2 с<br></div></div>`;
+                html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">s<sub>2</sub>/s<sub>1</sub> - ?</div></div></div>`;
+                html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">s<sub>1</sub> = at<sub>1</sub>&sup2;/2 = ${aGlobal} &middot; 1&sup2; / 2 = <b>${s1.toFixed(2)} м</b><br><br>s<sub>2</sub> = at<sub>2</sub>&sup2;/2 = ${aGlobal} &middot; 2&sup2; / 2 = <b>${s2.toFixed(2)} м</b></div>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Отношение путей:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">s<sub>2</sub> / s<sub>1</sub> = (${t2}/${t1})&sup2; = <b>${ratio}</b></div>`;
+                html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: Путь за 2 с больше в ${ratio} раза.</div>`;
+            
+                taskAnalysisData = { solved: true, subtask: 'b', s1, s2, t1, t2, a: aGlobal };
+
+            } else if (currentSubtask === 'c') {
+                let s1 = aGlobal / 2; 
+                let s2Total = (aGlobal * 4) / 2;
+                let ds2 = s2Total - s1; 
+                let ratio = 3; 
+
+                document.getElementById('task-analysis-title').innerText = "Решение: Пути за отдельные секунды";
+                html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+                html += `v<sub>0</sub> = 0<br>a = ${aGlobal} м/с&sup2;<br></div></div>`;
+                html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">&Delta;s<sub>2</sub>/&Delta;s<sub>1</sub> - ?</div></div></div>`;
+                html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Путь за первую секунду (&Delta;s<sub>1</sub>):</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">&Delta;s<sub>1</sub> = a(1&sup2;)/2 = ${aGlobal}/2 = <b>${s1.toFixed(2)} м</b></div>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Путь за вторую секунду (&Delta;s<sub>2</sub>) — это путь за 2 с минус путь за 1 с:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">&Delta;s<sub>2</sub> = a(2&sup2;)/2 - a(1&sup2;)/2 = 1.5a = <b>${ds2.toFixed(2)} м</b></div>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Отношение путей:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">&Delta;s<sub>2</sub> / &Delta;s<sub>1</sub> = 1.5a / 0.5a = <b>${ratio}</b></div>`;
+                html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: Путь за 2-ю секунду больше в ${ratio} раза.</div>`;
+            
+                taskAnalysisData = { solved: true, subtask: 'c', s1, s2Total, ds2, a: aGlobal };
+
+            } else if (currentSubtask === 'd') {
+                let n = parseFloat(document.getElementById('task-d-n').value) || 0;
+                let s1 = aGlobal / 2;
+                let sn = (aGlobal * n * n) / 2;
+                let ratio = n * n;
+
+                document.getElementById('task-analysis-title').innerText = "Решение: Зависимость пути";
+                html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+                html += `v<sub>0</sub> = 0<br>a = ${aGlobal} м/с&sup2;<br>n = ${n} с<br></div></div>`;
+                html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">s<sub>n</sub>/s<sub>1</sub> - ?</div></div></div>`;
+                html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">s<sub>1</sub> = a/2 = <b>${s1.toFixed(2)} м</b><br><br>s<sub>n</sub> = an&sup2;/2 = <b>${sn.toFixed(2)} м</b></div>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">s<sub>n</sub> / s<sub>1</sub> = (an&sup2;/2) / (a/2) = <b>n&sup2; = ${ratio}</b></div>`;
+                html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: Отношение равно ${ratio}.</div>`;
+            
+                taskAnalysisData = { solved: true, subtask: 'd', s1, sn, n, a: aGlobal };
+
+            } else if (currentSubtask === 'e') {
+                let t = parseFloat(document.getElementById('task-e-t').value) || 0;
+                let s = parseFloat(document.getElementById('task-e-s').value) || 0;
+                let a = (2 * s) / (t * t);
+
+                document.getElementById('task-analysis-title').innerText = "Решение: Поиск ускорения";
+                html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+                html += `v<sub>0</sub> = 0<br>t = ${t} с<br>s = ${s} м<br></div></div>`;
+                html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">a - ?</div></div></div>`;
+                html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Выразим ускорение из формулы пути s = at&sup2;/2:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">a = 2s / t&sup2;</div>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">a = 2 &middot; ${s} / ${t}&sup2; = <b>${a.toFixed(2)} м/с&sup2;</b></div>`;
+                html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: a = ${a.toFixed(2)} м/с&sup2;.</div>`;
+            
+                taskAnalysisData = { solved: true, subtask: 'e', a, s, t };
+
+            } else if (currentSubtask === 'f') {
+                let a = parseFloat(document.getElementById('task-f-a').value) || 0;
+                let s = parseFloat(document.getElementById('task-f-s').value) || 0;
+                let t = Math.sqrt((2 * s) / a);
+
+                document.getElementById('task-analysis-title').innerText = "Решение: Поиск времени";
+                html += `<div class="flex border-b-2 border-slate-200 pb-4 mb-4 gap-4"><div class="w-1/2 pr-2"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Дано:</h3><div class="font-mono text-[0.95em] text-slate-700">`;
+                html += `v<sub>0</sub> = 0<br>a = ${a} м/с&sup2;<br>s = ${s} м<br></div></div>`;
+                html += `<div class="w-1/2 border-l-2 border-slate-200 pl-4"><h3 class="font-bold mb-2 font-sans uppercase tracking-wider text-sm text-slate-500">Найти:</h3><div class="font-mono text-[0.95em] text-slate-700">t - ?</div></div></div>`;
+                html += `<h3 class="font-bold mb-3 font-sans uppercase tracking-wider text-sm text-slate-500">Решение:</h3>`;
+                html += `<p class="mb-2 font-sans text-slate-700">Выразим время из формулы пути s = at&sup2;/2:</p>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">t = &radic;(2s / a)</div>`;
+                html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">t = &radic;(2 &middot; ${s} / ${a}) = <b>${t.toFixed(2)} с</b></div>`;
+                html += `<div class="font-sans font-bold mt-4 pt-4 border-t-2 border-slate-200 text-[0.95em] leading-relaxed text-slate-900 bg-slate-50 p-3 rounded">Ответ: t = ${t.toFixed(2)} с.</div>`;
+                
+                taskAnalysisData = { solved: true, subtask: 'f', a, s, t };
+            }
+
+            showTaskAnalysis(html);
+        }
+
+        function drawKinematicsTask() {
+            let aGlobal = parseFloat(document.getElementById('task-global-a').value) || 0;
+            let startX = 100, y = taskCanvas.height / 2;
+            let d = taskAnalysisData || {};
+
+            if (currentSubtask === 'a') {
+                let t = parseFloat(document.getElementById('task-a-t').value) || 0;
+                let s = (aGlobal * t * t) / 2;
+                let v = aGlobal * t;
+                let drawScale = (taskCanvas.width - 200) / (s > 0 ? s : 1);
+                
+                drawTaskBlock(taskCtx, startX, y, 't=0', palette[0]);
+                drawTaskArrowPolar(taskCtx, startX, y-20, Math.abs(aGlobal), aGlobal>=0 ? 0 : 180, vecConfig['acceleration'].color, 3, `a=${aGlobal}`, false, vecConfig['acceleration'].scale);
+                
+                if (d.solved && s > 0) {
+                    drawTaskBlock(taskCtx, startX + s * drawScale, y, `t=${t}с`, palette[0]);
+                    drawTaskArrowPolar(taskCtx, startX + s * drawScale, y, Math.abs(v), v>=0 ? 0 : 180, vecConfig['velocity'].color, 3, `v=${v.toFixed(1)}`, false, vecConfig['velocity'].scale);
+                    drawDimensionLine(taskCtx, startX, y + 45, startX + s * drawScale, `l = ${s.toFixed(2)} м`);
+                }
+
+            } else if (currentSubtask === 'b') {
+                let s1 = (aGlobal * 1) / 2;
+                let s2 = (aGlobal * 4) / 2;
+                let maxS = Math.max(s1, s2);
+                let drawScale = (taskCanvas.width - 200) / (maxS > 0 ? maxS : 1);
+
+                drawTaskBlock(taskCtx, startX, y, 't=0', palette[1]);
+                if (d.solved && s1 > 0) {
+                    drawTaskBlock(taskCtx, startX + s1 * drawScale, y - 60, `t=1с`, palette[2]);
+                    drawDimensionLine(taskCtx, startX, y - 25, startX + s1 * drawScale, `s1 = ${s1.toFixed(1)}`);
+                }
+                if (d.solved && s2 > 0) {
+                    drawTaskBlock(taskCtx, startX + s2 * drawScale, y + 60, `t=2с`, palette[3]);
+                    drawDimensionLine(taskCtx, startX, y + 100, startX + s2 * drawScale, `s2 = ${s2.toFixed(1)}`);
+                }
+
+            } else if (currentSubtask === 'c') {
+                let s1 = aGlobal / 2;
+                let s2Total = (aGlobal * 4) / 2;
+                let ds2 = s2Total - s1;
+                let drawScale = (taskCanvas.width - 200) / (s2Total > 0 ? s2Total : 1);
+
+                drawTaskBlock(taskCtx, startX, y, '0с', palette[0]);
+                if (d.solved && s1 > 0) {
+                    drawTaskBlock(taskCtx, startX + s1 * drawScale, y, `1с`, palette[0]);
+                    drawDimensionLine(taskCtx, startX, y + 45, startX + s1 * drawScale, `s1=${s1.toFixed(1)}`);
+                }
+                if (d.solved && s2Total > 0) {
+                    drawTaskBlock(taskCtx, startX + s2Total * drawScale, y, `2с`, palette[0]);
+                    drawDimensionLine(taskCtx, startX + s1 * drawScale, y + 45, startX + s2Total * drawScale, `s2=${ds2.toFixed(1)}`);
+                }
+
+            } else if (currentSubtask === 'd') {
+                let n = parseFloat(document.getElementById('task-d-n').value) || 0;
+                let s1 = aGlobal / 2;
+                let sn = (aGlobal * n * n) / 2;
+                let drawScale = (taskCanvas.width - 200) / (sn > 0 ? sn : 1);
+
+                drawTaskBlock(taskCtx, startX, y, '0с', palette[1]);
+                if (d.solved && s1 > 0) {
+                    drawTaskBlock(taskCtx, startX + s1 * drawScale, y - 60, `1с`, palette[2]);
+                    drawDimensionLine(taskCtx, startX, y - 25, startX + s1 * drawScale, `s1`);
+                }
+                if (d.solved && sn > 0) {
+                    drawTaskBlock(taskCtx, startX + sn * drawScale, y + 60, `${n}с`, palette[3]);
+                    drawDimensionLine(taskCtx, startX, y + 100, startX + sn * drawScale, `sn`);
+                }
+
+            } else if (currentSubtask === 'e') {
+                let t = parseFloat(document.getElementById('task-e-t').value) || 0;
+                let s = parseFloat(document.getElementById('task-e-s').value) || 0;
+                let a = (t>0) ? (2 * s) / (t * t) : 0;
+                
+                let drawScale = (taskCanvas.width - 200) / (s > 0 ? s : 1);
+                drawTaskBlock(taskCtx, startX, y, '0с', palette[4]);
+                
+                if (d.solved && s > 0) {
+                    drawTaskArrowPolar(taskCtx, startX, y-20, Math.abs(a), a>=0 ? 0 : 180, vecConfig['acceleration'].color, 3, `a=${a.toFixed(1)}`, false, vecConfig['acceleration'].scale);
+                    drawTaskBlock(taskCtx, startX + s * drawScale, y, `${t}с`, palette[4]);
+                    drawDimensionLine(taskCtx, startX, y + 45, startX + s * drawScale, `s = ${s.toFixed(1)} м`);
+                }
+
+            } else if (currentSubtask === 'f') {
+                let a = parseFloat(document.getElementById('task-f-a').value) || 0;
+                let s = parseFloat(document.getElementById('task-f-s').value) || 0;
+                
+                let drawScale = (taskCanvas.width - 200) / (s > 0 ? s : 1);
+                drawTaskBlock(taskCtx, startX, y, 'Старт', palette[5]);
+                
+                if (d.solved && s > 0) {
+                    drawTaskArrowPolar(taskCtx, startX, y-20, Math.abs(a), a>=0 ? 0 : 180, vecConfig['acceleration'].color, 3, `a=${a.toFixed(1)}`, false, vecConfig['acceleration'].scale);
+                    drawTaskBlock(taskCtx, startX + s * drawScale, y, 'Финиш', palette[5]);
+                    drawDimensionLine(taskCtx, startX, y + 45, startX + s * drawScale, `s = ${s.toFixed(1)} м`);
+                }
+            }
+        }
+
+
+        // ЗАДАЧА 2: ТЕЛО НА ГОРИЗОНТАЛИ
+        function solveForcesTask() {
+            const m = parseFloat(document.getElementById('task2-m').value) || 0;
+            const F = parseFloat(document.getElementById('task2-f').value) || 0;
+            const alpha = parseFloat(document.getElementById('task2-angle').value) || 0;
+            const mu = parseFloat(document.getElementById('task2-mu').value) || 0;
+
+            const Fx = F * Math.cos(alpha * Math.PI / 180);
+            const Fy = F * Math.sin(alpha * Math.PI / 180);
+            const mg = m * G;
+            let N = mg - Fy;
+            let Ftr = 0;
+            let a = 0;
+            let Fres = 0;
+
+            let N_text = "";
+            let Ftr_text = "";
+            if (N < 0) {
+                N = 0;
+                N_text = "Тело оторвалось от поверхности (F<sub>y</sub> > mg). N = 0.";
+                Fres = Fx; 
+                a = Fres / m;
+                Ftr_text = "Трения нет (N = 0).";
+            } else {
+                N_text = `N = mg - F&middot;sin(&alpha;) = ${mg.toFixed(1)} - ${Fy.toFixed(1)} = <b>${N.toFixed(1)} Н</b>`;
+                let maxFtr = mu * N;
+                if (Math.abs(Fx) <= maxFtr) {
+                    Ftr = Math.abs(Fx);
+                    Fres = 0;
+                    a = 0;
+                    Ftr_text = `Тело покоится (F<sub>x</sub> &le; &mu;N). F<sub>тр</sub> = F<sub>x</sub> = <b>${Ftr.toFixed(1)} Н</b>`;
+                } else {
+                    Ftr = maxFtr;
+                    Fres = Math.abs(Fx) - Ftr;
+                    a = Fres / m;
+                    Ftr_text = `F<sub>тр</sub> = &mu;N = ${mu} &middot; ${N.toFixed(1)} = <b>${Ftr.toFixed(1)} Н</b>`;
+                }
+            }
+
+            let html = `<h2 class="text-xl font-bold mb-4 font-sans text-slate-800 border-b pb-2">Решение: Тело на горизонтали</h2>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Проекция силы на оси:</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">
+                        F<sub>x</sub> = F&middot;cos(&alpha;) = ${F}&middot;cos(${alpha}&deg;) = ${Fx.toFixed(1)} Н<br>
+                        F<sub>y</sub> = F&middot;sin(&alpha;) = ${F}&middot;sin(${alpha}&deg;) = ${Fy.toFixed(1)} Н
+                     </div>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Сила реакции опоры N:</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">${N_text}</div>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Сила трения F<sub>тр</sub>:</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">${Ftr_text}</div>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Равнодействующая по горизонтали и ускорение:</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-green-400 mb-4 bg-green-50/50 p-2 rounded-r">
+                        F<sub>рез</sub> = F<sub>x</sub> - F<sub>тр</sub> = ${Fres.toFixed(1)} Н<br>
+                        a = F<sub>рез</sub> / m = ${Fres.toFixed(1)} / ${m} = <b>${a.toFixed(2)} м/с&sup2;</b>
+                     </div>`;
+                     
+            taskAnalysisData = { solved: true, m, F, alpha, mu, Fx, Fy, mg, N, Ftr, Fres, a };
+            showTaskAnalysis(html);
+        }
+
+        function drawForcesTask() {
+            let cx = taskCanvas.width / 2;
+            let cy = taskCanvas.height / 2 + 50; 
+            
+            drawDimensionLine(taskCtx, cx - 200, cy + RADIUS, cx + 200, "");
+            drawTaskBlock(taskCtx, cx, cy, 'm', palette[0]);
+
+            let m = parseFloat(document.getElementById('task2-m').value) || 0;
+            let F = parseFloat(document.getElementById('task2-f').value) || 0;
+            let alpha = parseFloat(document.getElementById('task2-angle').value) || 0;
+            let d = taskAnalysisData;
+            
+            if (!d || !d.solved) {
+                drawTaskArrowPolar(taskCtx, cx, cy, F, alpha, vecConfig['force'].color, 3, `F=${F}`, false, vecConfig['force'].scale);
+                drawTaskArrowPolar(taskCtx, cx, cy, m*G, 270, '#ef4444', 3, `Fт=${(m*G).toFixed(1)}`, false, vecConfig['force'].scale);
+                return;
+            }
+
+            drawTaskArrowPolar(taskCtx, cx, cy, d.F, d.alpha, vecConfig['force'].color, 3, `F=${d.F}`, false, vecConfig['force'].scale);
+            drawTaskArrowPolar(taskCtx, cx, cy, d.mg, 270, '#ef4444', 3, `Fт=${d.mg.toFixed(1)}`, false, vecConfig['force'].scale);
+            
+            if (d.N > 0) drawTaskArrowPolar(taskCtx, cx, cy, d.N, 90, '#0ea5e9', 3, `N=${d.N.toFixed(1)}`, false, vecConfig['force'].scale);
+            if (d.Ftr > 0) {
+                let dir = (d.Fx > 0) ? 180 : 0;
+                drawTaskArrowPolar(taskCtx, cx, cy, d.Ftr, dir, '#78350f', 3, `Fтр=${d.Ftr.toFixed(1)}`, false, vecConfig['force'].scale);
+            }
+            
+            if (d.Fres > 0) {
+                let dir = (d.Fx > 0) ? 0 : 180;
+                drawTaskArrowPolar(taskCtx, cx, cy, d.Fres, dir, '#dc2626', 4.5, `Fрез=${d.Fres.toFixed(1)}`, false, vecConfig['force'].scale);
+                drawTaskArrowPolar(taskCtx, cx, cy-25, d.a, dir, '#22c55e', 3, `a=${d.a.toFixed(2)}`, true, vecConfig['acceleration'].scale);
+            }
+        }
+
+        // ЗАДАЧА 3: УПРУГОЕ СТОЛКНОВЕНИЕ
+        function solveCollisionTask() {
+            const m1 = parseFloat(document.getElementById('task3-m1').value) || 0;
+            const v1 = parseFloat(document.getElementById('task3-v1').value) || 0;
+            const m2 = parseFloat(document.getElementById('task3-m2').value) || 0;
+            const v2 = parseFloat(document.getElementById('task3-v2').value) || 0;
+
+            const p1 = m1 * v1;
+            const p2 = m2 * v2;
+            const P_total = p1 + p2;
+
+            // Формулы абсолютно упругого удара
+            const u1 = ((m1 - m2)*v1 + 2*m2*v2) / (m1 + m2);
+            const u2 = ((m2 - m1)*v2 + 2*m1*v1) / (m1 + m2);
+            
+            const p1_prime = m1 * u1;
+            const p2_prime = m2 * u2;
+
+            let html = `<h2 class="text-xl font-bold mb-4 font-sans text-slate-800 border-b pb-2">Решение: Упругое столкновение</h2>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Закон сохранения импульса:</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-blue-400 mb-4 bg-blue-50/50 p-2 rounded-r">
+                        m<sub>1</sub>v<sub>1</sub> + m<sub>2</sub>v<sub>2</sub> = m<sub>1</sub>u<sub>1</sub> + m<sub>2</sub>u<sub>2</sub><br>
+                        p<sub>общ</sub> = ${m1}&middot;${v1} + ${m2}&middot;(${v2}) = <b>${P_total.toFixed(2)} кг&middot;м/с</b>
+                     </div>`;
+            html += `<p class="mb-2 font-sans text-slate-700">Скорости после абсолютно упругого удара:</p>`;
+            html += `<div class="font-mono pl-3 border-l-2 border-green-400 mb-4 bg-green-50/50 p-2 rounded-r">
+                        u<sub>1</sub> = ((m<sub>1</sub> - m<sub>2</sub>)v<sub>1</sub> + 2m<sub>2</sub>v<sub>2</sub>) / (m<sub>1</sub> + m<sub>2</sub>) = <b>${u1.toFixed(2)} м/с</b><br><br>
+                        u<sub>2</sub> = ((m<sub>2</sub> - m<sub>1</sub>)v<sub>2</sub> + 2m<sub>1</sub>v<sub>1</sub>) / (m<sub>1</sub> + m<sub>2</sub>) = <b>${u2.toFixed(2)} м/с</b>
+                     </div>`;
+                     
+            taskAnalysisData = { solved: true, m1, v1, m2, v2, u1, u2, p1, p2, P_total, p1_prime, p2_prime };
+            showTaskAnalysis(html);
+        }
+
+        function drawCollisionTask() {
+            let cx = taskCanvas.width / 2;
+            let cy1 = taskCanvas.height / 3;
+            let cy2 = taskCanvas.height * 2 / 3;
+            
+            let m1 = parseFloat(document.getElementById('task3-m1').value) || 0;
+            let v1 = parseFloat(document.getElementById('task3-v1').value) || 0;
+            let m2 = parseFloat(document.getElementById('task3-m2').value) || 0;
+            let v2 = parseFloat(document.getElementById('task3-v2').value) || 0;
+            
+            let d = taskAnalysisData;
+            if (d && d.solved) {
+                m1 = d.m1; v1 = d.v1; m2 = d.m2; v2 = d.v2;
+            }
+
+            drawDimensionLine(taskCtx, cx - 200, cy1 + RADIUS, cx + 200, "До удара");
+            drawDimensionLine(taskCtx, cx - 200, cy2 + RADIUS, cx + 200, "После удара");
+
+            // ДО УДАРА
+            drawTaskBlock(taskCtx, cx - 80, cy1, 'm1', palette[0]);
+            drawTaskBlock(taskCtx, cx + 80, cy1, 'm2', palette[1]);
+            
+            if (v1 !== 0) drawTaskArrowPolar(taskCtx, cx - 80, cy1, Math.abs(v1), v1 >= 0 ? 0 : 180, vecConfig['velocity'].color, 3, `v1=${v1}`, false, vecConfig['velocity'].scale);
+            if (v2 !== 0) drawTaskArrowPolar(taskCtx, cx + 80, cy1, Math.abs(v2), v2 >= 0 ? 0 : 180, vecConfig['velocity'].color, 3, `v2=${v2}`, false, vecConfig['velocity'].scale);
+
+            let p1 = m1*v1; let p2 = m2*v2; let P_total = p1 + p2;
+            if (p1 !== 0) drawTaskArrowPolar(taskCtx, cx - 80, cy1-20, Math.abs(p1), p1 >= 0 ? 0 : 180, vecConfig['momentum'].color, 2.5, `p1=${Math.abs(p1).toFixed(1)}`, false, vecConfig['momentum'].scale);
+            if (p2 !== 0) drawTaskArrowPolar(taskCtx, cx + 80, cy1-20, Math.abs(p2), p2 >= 0 ? 0 : 180, vecConfig['momentum'].color, 2.5, `p2=${Math.abs(p2).toFixed(1)}`, false, vecConfig['momentum'].scale);
+            if (P_total !== 0) drawTaskArrowPolar(taskCtx, cx, cy1-45, Math.abs(P_total), P_total >= 0 ? 0 : 180, '#14532d', 3.5, `p=${Math.abs(P_total).toFixed(1)}`, true, vecConfig['momentum'].scale);
+
+            // ПОСЛЕ УДАРА
+            if (d && d.solved) {
+                drawTaskBlock(taskCtx, cx - 80, cy2, 'm1', palette[0]);
+                drawTaskBlock(taskCtx, cx + 80, cy2, 'm2', palette[1]);
+
+                if (d.u1 !== 0) drawTaskArrowPolar(taskCtx, cx - 80, cy2, Math.abs(d.u1), d.u1 >= 0 ? 0 : 180, vecConfig['velocity'].color, 3, `u1=${Math.abs(d.u1).toFixed(1)}`, false, vecConfig['velocity'].scale);
+                if (d.u2 !== 0) drawTaskArrowPolar(taskCtx, cx + 80, cy2, Math.abs(d.u2), d.u2 >= 0 ? 0 : 180, vecConfig['velocity'].color, 3, `u2=${Math.abs(d.u2).toFixed(1)}`, false, vecConfig['velocity'].scale);
+
+                if (d.p1_prime !== 0) drawTaskArrowPolar(taskCtx, cx - 80, cy2-20, Math.abs(d.p1_prime), d.p1_prime >= 0 ? 0 : 180, vecConfig['momentum'].color, 2.5, `p1'=${Math.abs(d.p1_prime).toFixed(1)}`, false, vecConfig['momentum'].scale);
+                if (d.p2_prime !== 0) drawTaskArrowPolar(taskCtx, cx + 80, cy2-20, Math.abs(d.p2_prime), d.p2_prime >= 0 ? 0 : 180, vecConfig['momentum'].color, 2.5, `p2'=${Math.abs(d.p2_prime).toFixed(1)}`, false, vecConfig['momentum'].scale);
+                
+                if (d.P_total !== 0) drawTaskArrowPolar(taskCtx, cx, cy2-45, Math.abs(d.P_total), d.P_total >= 0 ? 0 : 180, '#14532d', 3.5, `p'=${Math.abs(d.P_total).toFixed(1)}`, true, vecConfig['momentum'].scale);
+            }
+        }
+
+
+        // ОБЩИЙ РЕНДЕР ДЛЯ ВСЕХ ЗАДАЧ
+        function drawTaskCanvas() {
+            taskCtx.clearRect(0, 0, taskCanvas.width, taskCanvas.height);
+            
+            taskCtx.strokeStyle = 'rgba(51, 65, 85, 0.4)'; 
+            taskCtx.lineWidth = 1; taskCtx.beginPath();
+            for(let i=0; i<taskCanvas.width; i+=GRID_SIZE) { taskCtx.moveTo(i, 0); taskCtx.lineTo(i, taskCanvas.height); }
+            for(let i=0; i<taskCanvas.height; i+=GRID_SIZE) { taskCtx.moveTo(0, i); taskCtx.lineTo(taskCanvas.width, i); }
+            taskCtx.stroke();
+
+            if (currentMainTask === 'kinematics') {
+                drawKinematicsTask();
+            } else if (currentMainTask === 'forces') {
+                drawForcesTask();
+            } else if (currentMainTask === 'collision') {
+                drawCollisionTask();
+            }
+        }
+
+        function showTaskAnalysis(html) {
+            document.getElementById('task-analysis-content').innerHTML = html;
+            const panel = document.getElementById('task-analysis-panel');
+            panel.classList.remove('hidden');
+            panel.classList.add('flex');
+            
+            resizeTaskCanvas(); 
+            if (window.innerWidth < 1024) panel.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function closeTaskAnalysis() {
+            const panel = document.getElementById('task-analysis-panel');
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+            resizeTaskCanvas();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        document.addEventListener('DOMContentLoaded', () => {
+            resizeCanvas();
+            updateUI();
+        });
+
+    </script>
+</body>
+</html>
